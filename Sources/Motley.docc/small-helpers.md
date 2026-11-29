@@ -120,6 +120,17 @@ let zip = try Unzipper(data: data)
 let sheet = try zip.contents(of: "xl/worksheets/sheet1.xml")
 ```
 
+## Medians
+
+`median()` works on any collection of `Double` or `Float`, slices included. It
+sorts a copy, averages the two middle values for an even count, and is `nil`
+when there's nothing to sort.
+
+```swift
+[4.0, 1.0, 3.0, 2.0].median()  // 2.5
+ratios.median() ?? 0
+```
+
 ## Words and versions
 
 ``WordList`` has the adjectives and nouns behind the two-word names.
