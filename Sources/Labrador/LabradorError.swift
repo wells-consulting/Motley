@@ -90,7 +90,28 @@ public struct LabradorError: MotleyError {
 
     // MARK: Initializers
 
-    init(
+    /// Creates an error from its parts.
+    ///
+    /// The client builds these itself. It's public so an app can build one in
+    /// a unit test, for code that branches on `statusCode` or
+    /// `underlyingError`:
+    ///
+    /// ```swift
+    /// let response = HTTPURLResponse(url: url, statusCode: 504, httpVersion: nil, headerFields: nil)
+    /// let error = LabradorError(summary: "Gateway Timeout", httpURLResponse: response)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - summary: A short description of the failure.
+    ///   - details: The extra detail. The response body is added after it.
+    ///   - underlyingError: The error underneath, such as a `URLError`.
+    ///   - urlRequest: The request that failed.
+    ///   - httpURLResponse: The response, when the server sent one.
+    ///   - responseData: The raw response body.
+    ///   - responseBody: The response body as text. Anything past 2,000
+    ///     characters is dropped.
+    ///   - timing: When the request started and finished.
+    public init(
         summary: String,
         details: String? = nil,
         underlyingError: (any Error)? = nil,
