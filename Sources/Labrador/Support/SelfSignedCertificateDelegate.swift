@@ -3,7 +3,9 @@
 // Copyright 2025-2026 Wells Consulting.
 //
 
+import CryptoKit
 import Foundation
+import Security
 
 /// A URLSession delegate that accepts self-signed TLS certificates.
 ///
@@ -12,12 +14,16 @@ import Foundation
 /// creates a credential from the server's certificate and allows the
 /// connection to proceed.
 ///
+/// Pass a pin to accept only one certificate. The pin is the SHA-256 of the
+/// leaf certificate's DER, as hex; colons and case are ignored. Without a pin
+/// any certificate from the host is accepted.
+///
 /// Use this only for servers the user has explicitly opted into trusting.
 ///
 /// ## Usage
 ///
 /// ```swift
-/// let delegate = SelfSignedCertificateDelegate()
+/// let delegate = SelfSignedCertificateDelegate(pin: "f6:bf:90:e4:…")
 /// let session = URLSession(
 ///     configuration: .default,
 ///     delegate: delegate,
@@ -29,8 +35,13 @@ public final class SelfSignedCertificateDelegate: NSObject, URLSessionDelegate,
     Sendable
 {
 
+    private let pin: String?
+
     /// Creates the delegate.
-    public override init() {
+    /// - Parameter pin: The SHA-256 of the leaf certificate's DER, as hex.
+    ///   Colons and case don't matter. Leave it `nil` to accept any certificate.
+    public init(pin: String? = nil) {
+        self.pin = pin
         super.init()
     }
 
@@ -58,8 +69,10 @@ public final class SelfSignedCertificateDelegate: NSObject, URLSessionDelegate,
     // MARK: - Challenge Handling
 
     /// Accepts a server trust challenge by creating a credential from the
-    /// server's certificate. Returns `.performDefaultHandling` for any
-    /// challenge that isn't server-trust based.
+    /// server's certificate. When a pin is set, the leaf certificate must
+    /// match, otherwise the challenge is canceled. Returns
+    /// `.performDefaultHandling` for any challenge that isn't server-trust
+    /// based.
     public func handleChallenge(
         _ challenge: URLAuthenticationChallenge,
     ) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
@@ -71,7 +84,36 @@ public final class SelfSignedCertificateDelegate: NSObject, URLSessionDelegate,
             return (.performDefaultHandling, nil)
         }
 
-        let credential = URLCredential(trust: serverTrust)
-        return (.useCredential, credential)
+        if let pin, !Self.matches(pin: pin, serverTrust: serverTrust) {
+            return (.cancelAuthenticationChallenge, nil)
+        }
+
+        return (.useCredential, URLCredential(trust: serverTrust))
+    }
+}
+
+// MARK: - Certificate Pin
+
+extension SelfSignedCertificateDelegate {
+
+    private static let hexDigits = Array("0123456789abcdef")
+
+    private static func matches(pin: String, serverTrust: SecTrust) -> Bool {
+        guard
+            let chain = SecTrustCopyCertificateChain(serverTrust) as? [SecCertificate],
+            let leaf = chain.first
+        else {
+            return false
+        }
+        let digest = SHA256.hash(data: SecCertificateCopyData(leaf) as Data)
+        let hash = digest.reduce(into: "") { hex, byte in
+            hex.append(hexDigits[Int(byte >> 4)])
+            hex.append(hexDigits[Int(byte & 0x0F)])
+        }
+        return hash == normalized(pin)
+    }
+
+    private static func normalized(_ pin: String) -> String {
+        pin.replacingOccurrences(of: ":", with: "").lowercased()
     }
 }

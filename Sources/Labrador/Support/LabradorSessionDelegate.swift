@@ -9,15 +9,20 @@ final class LabradorSessionDelegate: NSObject, URLSessionDownloadDelegate, @unch
 
     // MARK: - Properties
 
-    private let trustSelfSignedCertificates: Bool
+    private let certificateDelegate: SelfSignedCertificateDelegate?
     private let clock = ContinuousClock()
     private let lock = NSLock()
     private var states: [Int: DownloadState] = [:]
 
     // MARK: - Init
 
-    init(trustSelfSignedCertificates: Bool) {
-        self.trustSelfSignedCertificates = trustSelfSignedCertificates
+    init(trustSelfSignedCertificates: Bool, certificatePin: String? = nil) {
+        self.certificateDelegate =
+            if trustSelfSignedCertificates {
+                SelfSignedCertificateDelegate(pin: certificatePin)
+            } else {
+                nil
+            }
     }
 
     // MARK: - Registration
@@ -70,14 +75,10 @@ final class LabradorSessionDelegate: NSObject, URLSessionDownloadDelegate, @unch
     private func handleChallenge(
         _ challenge: URLAuthenticationChallenge,
     ) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        guard
-            trustSelfSignedCertificates,
-            challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-            let serverTrust = challenge.protectionSpace.serverTrust
-        else {
+        guard let certificateDelegate else {
             return (.performDefaultHandling, nil)
         }
-        return (.useCredential, URLCredential(trust: serverTrust))
+        return certificateDelegate.handleChallenge(challenge)
     }
 
     // MARK: - URLSessionDownloadDelegate

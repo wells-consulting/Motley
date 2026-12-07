@@ -36,6 +36,9 @@ let package = Package(
             name: "Tests",
             dependencies: ["Motley"],
             path: "Tests",
+            resources: [
+                .copy("Fixtures"),
+            ],
         ),
     ],
 )

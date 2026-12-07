@@ -256,6 +256,7 @@ public extension Labrador {
         let requestTimeout: TimeInterval?
         let resourceTimeout: TimeInterval?
         let tlsTrustPolicy: TLSTrustPolicy
+        let tlsCertificatePin: String?
         let maxConnectionsPerHost: Int?
 
         /// Creates a configuration.
@@ -275,6 +276,9 @@ public extension Labrador {
         ///   - requestTimeout: The request timeout, in seconds.
         ///   - resourceTimeout: The resource timeout, in seconds.
         ///   - tlsTrustPolicy: How server certificates are checked.
+        ///   - tlsCertificatePin: The SHA-256 of the leaf certificate's DER,
+        ///     as hex. Colons and case don't matter. With `.trustSelfSigned`,
+        ///     the server must present this certificate. `nil` accepts any.
         ///   - maxConnectionsPerHost: The connection limit for one host.
         public init(
             urlSession: URLSession? = nil,
@@ -289,6 +293,7 @@ public extension Labrador {
             requestTimeout: TimeInterval? = nil,
             resourceTimeout: TimeInterval? = nil,
             tlsTrustPolicy: TLSTrustPolicy = .system,
+            tlsCertificatePin: String? = nil,
             maxConnectionsPerHost: Int? = nil
         ) {
             self.urlSession = urlSession
@@ -303,6 +308,7 @@ public extension Labrador {
             self.requestTimeout = requestTimeout
             self.resourceTimeout = resourceTimeout
             self.tlsTrustPolicy = tlsTrustPolicy
+            self.tlsCertificatePin = tlsCertificatePin
             self.maxConnectionsPerHost = maxConnectionsPerHost
         }
     }

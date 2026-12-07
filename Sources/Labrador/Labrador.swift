@@ -60,7 +60,8 @@ public actor Labrador {
                 sessionConfig.httpMaximumConnectionsPerHost = maxConnectionsPerHost
             }
             let delegate = LabradorSessionDelegate(
-                trustSelfSignedCertificates: configuration.tlsTrustPolicy == .trustSelfSigned
+                trustSelfSignedCertificates: configuration.tlsTrustPolicy == .trustSelfSigned,
+                certificatePin: configuration.tlsCertificatePin,
             )
             self.sessionDelegate = delegate
             self.urlSession = URLSession(

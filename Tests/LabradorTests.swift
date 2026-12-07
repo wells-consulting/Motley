@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Security
 @testable import Motley
 import Testing
 
@@ -24,6 +25,7 @@ struct LabradorConfigurationTests {
         #expect(config.resourceTimeout == nil)
         #expect(config.maxConnectionsPerHost == nil)
         #expect(config.tlsTrustPolicy == .system)
+        #expect(config.tlsCertificatePin == nil)
     }
 
     @Test("Configuration - custom request timeout")
@@ -75,6 +77,12 @@ struct LabradorConfigurationTests {
     func customTLSTrustPolicy() {
         let config = Labrador.Configuration(tlsTrustPolicy: .trustSelfSigned)
         #expect(config.tlsTrustPolicy == .trustSelfSigned)
+    }
+
+    @Test("Configuration - custom TLS certificate pin")
+    func customTLSCertificatePin() {
+        let config = Labrador.Configuration(tlsCertificatePin: "ABCD")
+        #expect(config.tlsCertificatePin == "ABCD")
     }
 }
 
@@ -535,4 +543,201 @@ struct LabradorRetryHeaderTests {
         #expect(Labrador.RetryPolicy.defaultRetryCodes.contains(500))
         #expect(Labrador.RetryPolicy.aggressive.retryCodes.contains(500))
     }
+}
+
+// MARK: - Certificate Pinning Tests
+
+@Suite("SelfSignedCertificateDelegate pinning")
+struct SelfSignedCertificatePinningTests {
+
+    // The fixture's SHA-256, from openssl
+    private static let fixtureSHA256 =
+        "f6bf90e45e7931c9b68e168fcd03fb3b229658fab5a8cf8c6a9a0184dadde167"
+    private static let fixtureSHA256WithColons =
+        "F6:BF:90:E4:5E:79:31:C9:B6:8E:16:8F:CD:03:FB:3B:22:96:58:FA:B5:A8:CF:8C:6A:9A:01:84:DA:DD:E1:67"
+
+    @Test("Matching pin accepts the certificate")
+    func matchingPinAccepts() throws {
+        let delegate = SelfSignedCertificateDelegate(pin: Self.fixtureSHA256)
+        let (disposition, credential) = delegate.handleChallenge(
+            Self.challenge(trust: try Fixture.trust())
+        )
+
+        #expect(disposition == .useCredential)
+        #expect(credential != nil)
+    }
+
+    @Test("Matching pin ignores case and colons")
+    func matchingPinIgnoresCaseAndColons() throws {
+        let delegate = SelfSignedCertificateDelegate(pin: Self.fixtureSHA256WithColons)
+        let (disposition, _) = delegate.handleChallenge(
+            Self.challenge(trust: try Fixture.trust())
+        )
+
+        #expect(disposition == .useCredential)
+    }
+
+    @Test("Wrong pin cancels the challenge")
+    func wrongPinCancels() throws {
+        let wrongPin = String(repeating: "0", count: 64)
+        let delegate = SelfSignedCertificateDelegate(pin: wrongPin)
+        let (disposition, credential) = delegate.handleChallenge(
+            Self.challenge(trust: try Fixture.trust())
+        )
+
+        #expect(disposition == .cancelAuthenticationChallenge)
+        #expect(credential == nil)
+    }
+
+    @Test("No pin accepts any certificate")
+    func noPinAccepts() throws {
+        let delegate = SelfSignedCertificateDelegate()
+        let (disposition, credential) = delegate.handleChallenge(
+            Self.challenge(trust: try Fixture.trust())
+        )
+
+        #expect(disposition == .useCredential)
+        #expect(credential != nil)
+    }
+
+    @Test("A non-server-trust challenge uses default handling")
+    func nonServerTrustUsesDefaultHandling() throws {
+        let delegate = SelfSignedCertificateDelegate(pin: Self.fixtureSHA256)
+        let (disposition, credential) = delegate.handleChallenge(
+            Self.challenge(
+                method: NSURLAuthenticationMethodHTTPBasic,
+                trust: try Fixture.trust(),
+            )
+        )
+
+        #expect(disposition == .performDefaultHandling)
+        #expect(credential == nil)
+    }
+
+    @Test("The session delegate applies the pin")
+    func sessionDelegateAppliesPin() async throws {
+        let trust = try Fixture.trust()
+        let session = URLSession.shared
+        let task = session.dataTask(with: URL(string: "https://example.com")!)
+
+        let matching = LabradorSessionDelegate(
+            trustSelfSignedCertificates: true,
+            certificatePin: Self.fixtureSHA256,
+        )
+        let wrong = LabradorSessionDelegate(
+            trustSelfSignedCertificates: true,
+            certificatePin: String(repeating: "0", count: 64),
+        )
+        let system = LabradorSessionDelegate(
+            trustSelfSignedCertificates: false,
+            certificatePin: Self.fixtureSHA256,
+        )
+
+        let (matchingDisposition, _) = await matching.urlSession(
+            session,
+            task: task,
+            didReceive: Self.challenge(trust: trust),
+        )
+        let (wrongDisposition, _) = await wrong.urlSession(
+            session,
+            task: task,
+            didReceive: Self.challenge(trust: trust),
+        )
+        let (systemDisposition, _) = await system.urlSession(
+            session,
+            task: task,
+            didReceive: Self.challenge(trust: trust),
+        )
+
+        #expect(matchingDisposition == .useCredential)
+        #expect(wrongDisposition == .cancelAuthenticationChallenge)
+        #expect(systemDisposition == .performDefaultHandling)
+    }
+
+    // MARK: - Helpers
+
+    private static func challenge(
+        method: String = NSURLAuthenticationMethodServerTrust,
+        trust: SecTrust,
+    ) -> URLAuthenticationChallenge {
+        URLAuthenticationChallenge(
+            protectionSpace: TestProtectionSpace(method: method, trust: trust),
+            proposedCredential: nil,
+            previousFailureCount: 0,
+            failureResponse: nil,
+            error: nil,
+            sender: TestChallengeSender(),
+        )
+    }
+}
+
+private enum Fixture {
+
+    static func trust() throws -> SecTrust {
+        let data = try certificateData()
+        guard let certificate = SecCertificateCreateWithData(nil, data as CFData) else {
+            throw FixtureError.invalidCertificate
+        }
+
+        var trust: SecTrust?
+        let status = SecTrustCreateWithCertificates(
+            certificate,
+            SecPolicyCreateBasicX509(),
+            &trust,
+        )
+        guard status == errSecSuccess, let trust else {
+            throw FixtureError.invalidTrust
+        }
+        return trust
+    }
+
+    private static func certificateData() throws -> Data {
+        guard
+            let url = Bundle.module.url(
+                forResource: "motley-test-certificate",
+                withExtension: "der",
+                subdirectory: "Fixtures",
+            )
+        else {
+            throw FixtureError.missingFile
+        }
+        return try Data(contentsOf: url)
+    }
+}
+
+private enum FixtureError: Error {
+    case missingFile
+    case invalidCertificate
+    case invalidTrust
+}
+
+private final class TestProtectionSpace: URLProtectionSpace, @unchecked Sendable {
+
+    private let trust: SecTrust?
+
+    override var serverTrust: SecTrust? { trust }
+
+    init(method: String, trust: SecTrust?) {
+        self.trust = trust
+        super.init(
+            host: "example.com",
+            port: 443,
+            protocol: "https",
+            realm: "test",
+            authenticationMethod: method,
+        )
+    }
+
+    required init?(coder: NSCoder) {
+        // Not used in tests
+        return nil
+    }
+}
+
+private final class TestChallengeSender: NSObject, URLAuthenticationChallengeSender,
+    @unchecked Sendable
+{
+    func use(_ credential: URLCredential, for challenge: URLAuthenticationChallenge) {}
+    func continueWithoutCredential(for challenge: URLAuthenticationChallenge) {}
+    func cancel(_ challenge: URLAuthenticationChallenge) {}
 }
