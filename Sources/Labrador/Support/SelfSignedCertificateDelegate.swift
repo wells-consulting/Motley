@@ -14,9 +14,11 @@ import Security
 /// creates a credential from the server's certificate and allows the
 /// connection to proceed.
 ///
-/// Pass a pin to accept only one certificate. The pin is the SHA-256 of the
-/// leaf certificate's DER, as hex; colons and case are ignored. Without a pin
-/// any certificate from the host is accepted.
+/// Pass a pin to accept only one self-signed certificate. The pin is the
+/// SHA-256 of the leaf certificate's DER, as hex; colons and case are ignored.
+/// A different certificate goes to the system's own check, so one the device
+/// trusts still works and any other fails as untrusted. Without a pin any
+/// certificate from the host is accepted.
 ///
 /// Use this only for servers the user has explicitly opted into trusting.
 ///
@@ -69,10 +71,9 @@ public final class SelfSignedCertificateDelegate: NSObject, URLSessionDelegate,
     // MARK: - Challenge Handling
 
     /// Accepts a server trust challenge by creating a credential from the
-    /// server's certificate. When a pin is set, the leaf certificate must
-    /// match, otherwise the challenge is canceled. Returns
-    /// `.performDefaultHandling` for any challenge that isn't server-trust
-    /// based.
+    /// server's certificate. When a pin is set and the leaf doesn't match, the
+    /// system decides. Returns `.performDefaultHandling` for any challenge
+    /// that isn't server-trust based.
     public func handleChallenge(
         _ challenge: URLAuthenticationChallenge,
     ) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
@@ -84,8 +85,12 @@ public final class SelfSignedCertificateDelegate: NSObject, URLSessionDelegate,
             return (.performDefaultHandling, nil)
         }
 
+        // A certificate that renews on a schedule, like Let's Encrypt or a
+        // private CA, won't match the pin for long. If the system trusts the
+        // new one, that's fine. If not, the request fails as untrusted, which
+        // an app can explain, instead of as cancelled, which it can't.
         if let pin, !Self.matches(pin: pin, serverTrust: serverTrust) {
-            return (.cancelAuthenticationChallenge, nil)
+            return (.performDefaultHandling, nil)
         }
 
         return (.useCredential, URLCredential(trust: serverTrust))

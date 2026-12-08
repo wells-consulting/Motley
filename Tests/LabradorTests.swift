@@ -577,15 +577,15 @@ struct SelfSignedCertificatePinningTests {
         #expect(disposition == .useCredential)
     }
 
-    @Test("Wrong pin cancels the challenge")
-    func wrongPinCancels() throws {
+    @Test("Wrong pin leaves the certificate to the system")
+    func wrongPinDefersToSystem() throws {
         let wrongPin = String(repeating: "0", count: 64)
         let delegate = SelfSignedCertificateDelegate(pin: wrongPin)
         let (disposition, credential) = delegate.handleChallenge(
             Self.challenge(trust: try Fixture.trust())
         )
 
-        #expect(disposition == .cancelAuthenticationChallenge)
+        #expect(disposition == .performDefaultHandling)
         #expect(credential == nil)
     }
 
@@ -650,7 +650,7 @@ struct SelfSignedCertificatePinningTests {
         )
 
         #expect(matchingDisposition == .useCredential)
-        #expect(wrongDisposition == .cancelAuthenticationChallenge)
+        #expect(wrongDisposition == .performDefaultHandling)
         #expect(systemDisposition == .performDefaultHandling)
     }
 
