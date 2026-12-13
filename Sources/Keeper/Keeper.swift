@@ -10,6 +10,19 @@ import Security
 ///
 /// Values are encoded/decoded with ``Jayson`` and stored as
 /// `kSecClassGenericPassword` items keyed by the provided string key.
+///
+/// On macOS the items go to the data protection keychain, not the legacy
+/// file-based one, so a Mac build finds what the iOS app running on the same
+/// Mac saved. Items a Mac build wrote before this change are in the legacy
+/// keychain and won't be found, so that app looks signed out until it saves
+/// them again.
+///
+/// That keychain wants an app identifier, which comes from the code signature.
+/// A build signed with a team and a provisioning profile works with no access
+/// group. An unsigned build, or one signed to run locally, has no
+/// `com.apple.application-identifier` and every call fails with
+/// `errSecMissingEntitlement` (-34018). SwiftPM test runners are in the unsigned
+/// position, which is why the round-trip test skips itself.
 public struct Keeper: Sendable, SecureStoring {
 
     private let service: String
@@ -111,13 +124,19 @@ public struct Keeper: Sendable, SecureStoring {
         }
     }
 
-    // MARK: - Private
+    // MARK: - Query
 
-    private func baseQuery(for key: String) -> [String: Any] {
+    // So the tests can see what we ask the keychain for
+    func baseQuery(for key: String) -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: key,
+            // Same keychain on every platform, so a Mac build sees the items
+            // the iOS or iPad app on that Mac saved. This is what iOS does
+            // anyway; on macOS it keeps us off the legacy file-based keychain,
+            // which also prompts when the app's signature changes.
+            kSecUseDataProtectionKeychain as String: true,
         ]
 
         if let accessGroup {

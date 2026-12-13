@@ -61,6 +61,52 @@ struct KeeperErrorTests {
     }
 }
 
+// MARK: - Keeper
+
+@Suite("Keeper")
+struct KeeperTests {
+
+    private let service = "com.wellsconsulting.motley.tests"
+
+    @Test("Queries ask for the data protection keychain")
+    func query() {
+        let query = Keeper(service: service).baseQuery(for: "token")
+
+        #expect(query[kSecUseDataProtectionKeychain as String] as? Bool == true)
+        #expect(query[kSecClass as String] as? String == kSecClassGenericPassword as String)
+        #expect(query[kSecAttrService as String] as? String == service)
+        #expect(query[kSecAttrAccount as String] as? String == "token")
+    }
+
+    @Test("Saves and loads a value through the keychain")
+    func roundTrip() throws {
+        let keeper = Keeper(service: service)
+        let key = "roundTrip.\(UUID().uuidString)"
+
+        do {
+            try keeper.save("harbor", forKey: key)
+        } catch let error as KeeperError where error.status == errSecMissingEntitlement {
+            // No keychain access group here: neither test runner is signed with a
+            // provisioning profile. A signed app has one, and this runs there.
+            try Test.cancel("No keychain entitlement in this runner (errSecMissingEntitlement).")
+        }
+
+        defer { cleanup(key: key, with: keeper) }
+
+        #expect(keeper.exists(key: key))
+        #expect(try keeper.load(String.self, forKey: key) == "harbor")
+    }
+
+    private func cleanup(key: String, with keeper: Keeper) {
+        do {
+            try keeper.delete(key: key)
+        } catch {
+            // Leaving a test item behind doesn't change what the test proved
+            Issue.record("Unable to remove test item: \(error)")
+        }
+    }
+}
+
 // MARK: - SelfSignedCertificateDelegate
 
 @Suite("SelfSignedCertificateDelegate")

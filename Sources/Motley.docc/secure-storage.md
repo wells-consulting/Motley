@@ -31,6 +31,13 @@ let keeper = Keeper(
 )
 ```
 
+On macOS the items go to the data protection keychain, the same one the iOS app
+uses, so a Mac build finds what the iPad app on that Mac saved. It needs a code
+signature with a team and a provisioning profile, so an unsigned or locally
+signed build fails every call with `errSecMissingEntitlement`. Items an older
+Mac build wrote to the legacy keychain aren't found, so that app looks signed
+out until it saves them again.
+
 ## Choose keys carefully
 
 The key is the account name on the keychain item. Use a stable string, not a
