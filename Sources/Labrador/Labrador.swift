@@ -95,10 +95,16 @@ public actor Labrador {
 
     private nonisolated(unsafe) static let requestCounter = RequestCounter()
 
+    struct DispatchResult {
+        let data: Data
+        let response: HTTPURLResponse
+        let timing: RequestTiming?
+    }
+
     func dispatch(
         _ clientRequest: ClientRequest,
         options: RequestOptions? = nil,
-    ) async throws -> (Data, HTTPURLResponse, RequestTiming?) {
+    ) async throws -> DispatchResult {
 
         // Support cooperative cancellation: bail out early if already cancelled
         try Task.checkCancellation()
@@ -316,7 +322,7 @@ public actor Labrador {
             )
         }
 
-        return (data, httpURLResponse, timing)
+        return DispatchResult(data: data, response: httpURLResponse, timing: timing)
     }
 
     // MARK: - Retry Delay
@@ -483,8 +489,8 @@ public extension Labrador {
             logContext: logContext,
         )
 
-        let (data, response, _) = try await dispatch(clientRequest, options: options)
-        return (data, response)
+        let result = try await dispatch(clientRequest, options: options)
+        return (result.data, result.response)
     }
 
     /// Sends a `URLRequest` and decodes the response as `outputType`.
@@ -502,8 +508,8 @@ public extension Labrador {
             logContext: logContext,
         )
 
-        let (data, _, _) = try await dispatch(clientRequest, options: options)
-        return try jayson.decode(outputType, from: data, userInfo: nil)
+        let result = try await dispatch(clientRequest, options: options)
+        return try jayson.decode(outputType, from: result.data, userInfo: nil)
     }
 }
 
@@ -735,8 +741,8 @@ extension Labrador {
             logContext: logContext,
         )
 
-        let (data, response, _) = try await dispatch(clientRequest)
-        return (data, response)
+        let result = try await dispatch(clientRequest)
+        return (result.data, result.response)
     }
 
     func request<Output: Decodable>(
@@ -807,8 +813,8 @@ extension Labrador {
             logContext: logContext,
         )
 
-        let (responseData, response, _) = try await dispatch(clientRequest)
-        return (responseData, response)
+        let result = try await dispatch(clientRequest)
+        return (result.data, result.response)
     }
 
     func request<Input: Encodable, Output: Decodable>(
@@ -852,11 +858,11 @@ extension Labrador {
         userInfo: [CodingUserInfoKey: any Sendable]?,
     ) async throws -> Output {
 
-        let (data, _, _) = try await dispatch(clientRequest)
+        let result = try await dispatch(clientRequest)
 
         return try jayson.decode(
             outputType,
-            from: data,
+            from: result.data,
             userInfo: userInfo,
         )
     }
@@ -867,23 +873,23 @@ extension Labrador {
         userInfo: [CodingUserInfoKey: any Sendable]?,
     ) async throws -> Response<Output> {
 
-        let (data, httpURLResponse, timing) = try await dispatch(clientRequest)
+        let result = try await dispatch(clientRequest)
 
         let value = try jayson.decode(
             outputType,
-            from: data,
+            from: result.data,
             userInfo: userInfo,
         )
 
-        return Response(value: value, httpResponse: httpURLResponse, timing: timing)
+        return Response(value: value, httpResponse: result.response, timing: result.timing)
     }
 
     func requestWithDataResponse(
         _ clientRequest: ClientRequest,
     ) async throws -> Response<Data> {
 
-        let (data, httpURLResponse, timing) = try await dispatch(clientRequest)
-        return Response(value: data, httpResponse: httpURLResponse, timing: timing)
+        let result = try await dispatch(clientRequest)
+        return Response(value: result.data, httpResponse: result.response, timing: result.timing)
     }
 
     func payload(for form: MultipartForm) -> Payload {
