@@ -57,7 +57,8 @@ public extension Labrador {
             logContext: logContext,
         )
 
-        return try await dispatch(clientRequest).0
+        let (responseData, _, _) = try await dispatch(clientRequest)
+        return responseData
     }
 
     /// POSTs raw data and decodes the response as `outputType`.
@@ -156,7 +157,8 @@ public extension Labrador {
             logContext: logContext,
         )
 
-        return try await dispatch(clientRequest).0
+        let (responseData, _, _) = try await dispatch(clientRequest)
+        return responseData
     }
 
     /// POSTs a multipart form and decodes the response as `outputType`.
@@ -216,7 +218,8 @@ public extension Labrador {
             logContext: logContext,
         )
 
-        return try await dispatch(clientRequest).0
+        let (responseData, _, _) = try await dispatch(clientRequest)
+        return responseData
     }
 
     /// POSTs a URL-encoded form and decodes the response as `outputType`.

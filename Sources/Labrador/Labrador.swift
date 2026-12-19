@@ -29,6 +29,7 @@ public actor Labrador {
     let retryPolicy: RetryPolicy?
     let tlsTrustPolicy: TLSTrustPolicy
     let baseURL: URL?
+    let onTiming: (@Sendable (_ context: String?, _ timing: RequestTiming) -> Void)?
 
     /// Retained so the URLSession delegate stays alive for the
     /// lifetime of this Labrador instance.
@@ -77,6 +78,7 @@ public actor Labrador {
         self.retryPolicy = configuration.retryPolicy
         self.tlsTrustPolicy = configuration.tlsTrustPolicy
         self.baseURL = configuration.baseURL
+        self.onTiming = configuration.onTiming
 
         for (name, value) in configuration.headers {
             additionalHeaders[name] = value
@@ -96,7 +98,7 @@ public actor Labrador {
     func dispatch(
         _ clientRequest: ClientRequest,
         options: RequestOptions? = nil,
-    ) async throws -> (Data, HTTPURLResponse) {
+    ) async throws -> (Data, HTTPURLResponse, RequestTiming?) {
 
         // Support cooperative cancellation: bail out early if already cancelled
         try Task.checkCancellation()
@@ -111,17 +113,31 @@ public actor Labrador {
         // The innermost function performs the actual URLSession request.
 
         let session = urlSession
+        let onTiming = onTiming
+        let latestTiming = TimingStore()
 
         let networkCall:
             @Sendable (URLRequest) async throws -> (
                 Data, HTTPURLResponse
             ) = { request in
 
+                latestTiming.set(nil)
+                let timingDelegate = RequestTimingDelegate()
+                defer {
+                    if let timing = timingDelegate.timing {
+                        latestTiming.set(timing)
+                        onTiming?(clientRequest.logContext, timing)
+                    }
+                }
+
                 let data: Data
                 let urlResponse: URLResponse
 
                 do {
-                    let (_data, _urlResponse) = try await session.data(for: request)
+                    let (_data, _urlResponse) = try await session.data(
+                        for: request,
+                        delegate: timingDelegate,
+                    )
                     data = _data
                     urlResponse = _urlResponse
                 } catch is CancellationError {
@@ -178,6 +194,7 @@ public actor Labrador {
         var lastError: (any Error)?
         var data: Data?
         var httpURLResponse: HTTPURLResponse?
+        var timing: RequestTiming?
 
         // Set when the last response named a wait in a header.
         var headerRetryDelay: TimeInterval?
@@ -198,7 +215,9 @@ public actor Labrador {
             }
 
             do {
+                latestTiming.set(nil)
                 let (responseData, response) = try await chain(urlRequest)
+                timing = latestTiming.timing
 
                 // Check if the status code is retryable
                 if let effectiveRetryPolicy, attempt < maxAttempts - 1,
@@ -297,7 +316,7 @@ public actor Labrador {
             )
         }
 
-        return (data, httpURLResponse)
+        return (data, httpURLResponse, timing)
     }
 
     // MARK: - Retry Delay
@@ -464,7 +483,8 @@ public extension Labrador {
             logContext: logContext,
         )
 
-        return try await dispatch(clientRequest, options: options)
+        let (data, response, _) = try await dispatch(clientRequest, options: options)
+        return (data, response)
     }
 
     /// Sends a `URLRequest` and decodes the response as `outputType`.
@@ -482,7 +502,7 @@ public extension Labrador {
             logContext: logContext,
         )
 
-        let (data, _) = try await dispatch(clientRequest, options: options)
+        let (data, _, _) = try await dispatch(clientRequest, options: options)
         return try jayson.decode(outputType, from: data, userInfo: nil)
     }
 }
@@ -715,7 +735,8 @@ extension Labrador {
             logContext: logContext,
         )
 
-        return try await dispatch(clientRequest)
+        let (data, response, _) = try await dispatch(clientRequest)
+        return (data, response)
     }
 
     func request<Output: Decodable>(
@@ -786,7 +807,8 @@ extension Labrador {
             logContext: logContext,
         )
 
-        return try await dispatch(clientRequest)
+        let (responseData, response, _) = try await dispatch(clientRequest)
+        return (responseData, response)
     }
 
     func request<Input: Encodable, Output: Decodable>(
@@ -830,7 +852,7 @@ extension Labrador {
         userInfo: [CodingUserInfoKey: any Sendable]?,
     ) async throws -> Output {
 
-        let (data, _) = try await dispatch(clientRequest)
+        let (data, _, _) = try await dispatch(clientRequest)
 
         return try jayson.decode(
             outputType,
@@ -845,7 +867,7 @@ extension Labrador {
         userInfo: [CodingUserInfoKey: any Sendable]?,
     ) async throws -> Response<Output> {
 
-        let (data, httpURLResponse) = try await dispatch(clientRequest)
+        let (data, httpURLResponse, timing) = try await dispatch(clientRequest)
 
         let value = try jayson.decode(
             outputType,
@@ -853,15 +875,15 @@ extension Labrador {
             userInfo: userInfo,
         )
 
-        return Response(value: value, httpResponse: httpURLResponse)
+        return Response(value: value, httpResponse: httpURLResponse, timing: timing)
     }
 
     func requestWithDataResponse(
         _ clientRequest: ClientRequest,
     ) async throws -> Response<Data> {
 
-        let (data, httpURLResponse) = try await dispatch(clientRequest)
-        return Response(value: data, httpResponse: httpURLResponse)
+        let (data, httpURLResponse, timing) = try await dispatch(clientRequest)
+        return Response(value: data, httpResponse: httpURLResponse, timing: timing)
     }
 
     func payload(for form: MultipartForm) -> Payload {

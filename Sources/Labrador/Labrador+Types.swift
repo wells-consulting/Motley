@@ -258,6 +258,7 @@ public extension Labrador {
         let tlsTrustPolicy: TLSTrustPolicy
         let tlsCertificatePin: String?
         let maxConnectionsPerHost: Int?
+        let onTiming: (@Sendable (_ context: String?, _ timing: RequestTiming) -> Void)?
 
         /// Creates a configuration.
         ///
@@ -280,6 +281,8 @@ public extension Labrador {
         ///     as hex. Colons and case don't matter. With `.trustSelfSigned`,
         ///     the server must present this certificate. `nil` accepts any.
         ///   - maxConnectionsPerHost: The connection limit for one host.
+        ///   - onTiming: Called with each attempt that has timing metrics. The
+        ///     context is the request's `logContext`.
         public init(
             urlSession: URLSession? = nil,
             baseURL: URL? = nil,
@@ -294,7 +297,8 @@ public extension Labrador {
             resourceTimeout: TimeInterval? = nil,
             tlsTrustPolicy: TLSTrustPolicy = .system,
             tlsCertificatePin: String? = nil,
-            maxConnectionsPerHost: Int? = nil
+            maxConnectionsPerHost: Int? = nil,
+            onTiming: (@Sendable (_ context: String?, _ timing: RequestTiming) -> Void)? = nil
         ) {
             self.urlSession = urlSession
             self.baseURL = baseURL
@@ -310,6 +314,7 @@ public extension Labrador {
             self.tlsTrustPolicy = tlsTrustPolicy
             self.tlsCertificatePin = tlsCertificatePin
             self.maxConnectionsPerHost = maxConnectionsPerHost
+            self.onTiming = onTiming
         }
     }
 }
@@ -483,6 +488,72 @@ public extension Labrador {
     }
 }
 
+// MARK: - RequestTiming
+
+public extension Labrador {
+
+    /// How one request traveled over the network.
+    struct RequestTiming: Sendable {
+
+        /// The protocol URLSession used, like `"h2"` or `"http/1.1"`.
+        public let networkProtocol: String?
+
+        /// Whether the request reused an existing connection.
+        public let isReusedConnection: Bool
+
+        /// The address URLSession reached.
+        public let remoteAddress: String?
+
+        /// DNS lookup time in milliseconds.
+        public let domainLookupMilliseconds: Int?
+
+        /// Connection time in milliseconds.
+        public let connectMilliseconds: Int?
+
+        /// TLS handshake time in milliseconds.
+        public let tlsMilliseconds: Int?
+
+        /// Time to the first response byte in milliseconds.
+        public let ttfbMilliseconds: Int?
+
+        /// Whole request time in milliseconds.
+        public let totalMilliseconds: Int?
+
+        init?(metrics: URLSessionTaskMetrics) {
+            guard let transaction = metrics.transactionMetrics.last else { return nil }
+
+            networkProtocol = transaction.networkProtocolName
+            isReusedConnection = transaction.isReusedConnection
+            remoteAddress = transaction.remoteAddress
+            domainLookupMilliseconds = Self.milliseconds(
+                from: transaction.domainLookupStartDate,
+                to: transaction.domainLookupEndDate,
+            )
+            connectMilliseconds = Self.milliseconds(
+                from: transaction.connectStartDate,
+                to: transaction.connectEndDate,
+            )
+            tlsMilliseconds = Self.milliseconds(
+                from: transaction.secureConnectionStartDate,
+                to: transaction.secureConnectionEndDate,
+            )
+            ttfbMilliseconds = Self.milliseconds(
+                from: transaction.requestStartDate,
+                to: transaction.responseStartDate,
+            )
+            totalMilliseconds = Self.milliseconds(
+                from: metrics.taskInterval.start,
+                to: metrics.taskInterval.end,
+            )
+        }
+
+        static func milliseconds(from start: Date?, to end: Date?) -> Int? {
+            guard let start, let end else { return nil }
+            return Int((end.timeIntervalSince(start) * 1000).rounded())
+        }
+    }
+}
+
 // MARK: - Response
 
 public extension Labrador {
@@ -495,6 +566,19 @@ public extension Labrador {
 
         /// The underlying HTTP response, providing access to status code, headers, etc.
         public let httpResponse: HTTPURLResponse
+
+        /// How the last network attempt went, when URLSession provided metrics.
+        public let timing: RequestTiming?
+
+        init(
+            value: Value,
+            httpResponse: HTTPURLResponse,
+            timing: RequestTiming? = nil,
+        ) {
+            self.value = value
+            self.httpResponse = httpResponse
+            self.timing = timing
+        }
 
         /// The HTTP status code of the response.
         public var statusCode: Int { httpResponse.statusCode }
