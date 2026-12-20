@@ -43,4 +43,17 @@ struct LabradorErrorTests {
         #expect(error.details == "Rejected\n{}")
         #expect(error.responseBody == "{}")
     }
+
+    @Test("LabradorError - the localized description is the summary")
+    func localizedDescription() {
+        let error = LabradorError(summary: "HTTP 500", details: "Bad gateway")
+        #expect(error.localizedDescription == "HTTP 500")
+        #expect(error.failureReason == "Bad gateway")
+    }
+
+    @Test("LabradorError - no details means no failure reason")
+    func emptyFailureReason() {
+        let error = LabradorError(summary: "HTTP 500")
+        #expect(error.failureReason == nil)
+    }
 }

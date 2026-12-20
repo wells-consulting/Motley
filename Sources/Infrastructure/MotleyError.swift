@@ -22,6 +22,12 @@ public extension MotleyError {
     var details: String? { nil }
     var underlyingError: (any Error)? { nil }
     var errorKind: ErrorKind { .unclassified }
+
+    /// The readable summary, shown as the error's localized description.
+    var errorDescription: String? { summary }
+
+    /// The extra detail, when the error has one.
+    var failureReason: String? { details }
 }
 
 // MARK: - ErrorKind
