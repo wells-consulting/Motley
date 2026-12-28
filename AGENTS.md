@@ -23,6 +23,7 @@ One module, `Motley`, one product, and a folder per job under `Sources/`:
 - `Keeper` — secure storage.
 - `Location` — the current location.
 - `FuzzyDate` — date phrasing.
+- `Sun` — the sun's position, sunrise and sunset.
 - `Infrastructure` — `SFSymbol`, the `*+Extensions` helpers and the error type.
 
 `SFSymbol` is how every repo here names a symbol. A string like

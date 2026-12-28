@@ -19,6 +19,7 @@ description: Use when changing Motley, the shared Swift package: adding or fixin
 | `Keeper` | storage helpers |
 | `Location` | location |
 | `FuzzyDate` | date phrasing |
+| `Sun` | the sun's position, sunrise and sunset |
 | `Infrastructure` | shared internals |
 
 `SFSymbol` lives here too and every app draws symbols through it. No file may name an SF Symbol as a string.

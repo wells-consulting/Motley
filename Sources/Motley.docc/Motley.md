@@ -9,7 +9,8 @@ Motley is one module with a folder for each job. ``Labrador`` is the HTTP
 client. ``Jayson`` reads and writes JSON. ``Timber`` logs to the system log and,
 when you ask, to a file. ``Keeper`` keeps secrets in the keychain. ``Casey``
 writes CSV, ``Earl`` builds URLs, ``FuzzyDate`` reads partial dates,
-``CurrentLocation`` gets one location fix, and ``SFSymbol`` names the symbols
+``CurrentLocation`` gets one location fix, ``SunPosition`` and ``SunTimes`` say
+where the sun is and when it rises, and ``SFSymbol`` names the symbols
 the apps draw.
 
 The package builds for iOS 18, tvOS 18, watchOS 11 and macOS 15. It talks to no
@@ -110,6 +111,11 @@ behind ``Keeper`` and the files behind ``Timber/Channel``.
 - ``FuzzyDate``
 - ``FuzzyDate/Precision``
 - ``FuzzyDateParser``
+
+### The sun
+
+- ``SunPosition``
+- ``SunTimes``
 
 ### Shared
 

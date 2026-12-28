@@ -45,6 +45,7 @@ Add the product to the target that needs it:
 | `Keeper` | A keychain-backed key-value store. |
 | `Location` | One location fix, with a deadline. |
 | `FuzzyDate` | Dates that may only have a year, or a year and a month. |
+| `Sun` | The sun's position, sunrise and sunset, with no network. |
 | `Infrastructure` | `SFSymbol`, `Message`, `Timeout`, zip files and the shared helpers. |
 
 ## Usage
