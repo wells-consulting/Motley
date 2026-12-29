@@ -77,7 +77,8 @@ extension URL: LogTextProviding {
                 && (names.contains("se") || names.contains("sp") || names.contains("sr"))
 
             if isAWSPresigned || isGoogleSigned || isAzureSAS {
-                components.percentEncodedQuery = "<redacted-query>"
+                // This has to be valid in a URL. URLComponents crashes on a "<" here.
+                components.percentEncodedQuery = "redacted-query"
                 return components.string ?? absoluteString
             }
         }
