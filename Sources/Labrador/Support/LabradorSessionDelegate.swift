@@ -29,6 +29,8 @@ final class LabradorSessionDelegate: NSObject, URLSessionDownloadDelegate, @unch
 
     struct DownloadState {
         let continuation: AsyncStream<Labrador.FileDownloadEvent>.Continuation
+        let clientRequest: Labrador.ClientRequest
+        let timber: Timber
         let progressThrottleInterval: TimeInterval
         var lastReportedBytes: Int64 = 0
         var lastReportedProgress: ContinuousClock.Instant
@@ -36,6 +38,8 @@ final class LabradorSessionDelegate: NSObject, URLSessionDownloadDelegate, @unch
 
     func register(
         _ continuation: AsyncStream<Labrador.FileDownloadEvent>.Continuation,
+        clientRequest: Labrador.ClientRequest,
+        timber: Timber,
         progressThrottleInterval: TimeInterval,
         for taskID: Int,
     ) {
@@ -43,6 +47,8 @@ final class LabradorSessionDelegate: NSObject, URLSessionDownloadDelegate, @unch
         defer { lock.unlock() }
         states[taskID] = DownloadState(
             continuation: continuation,
+            clientRequest: clientRequest,
+            timber: timber,
             progressThrottleInterval: progressThrottleInterval,
             lastReportedProgress: clock.now
         )
@@ -128,6 +134,18 @@ final class LabradorSessionDelegate: NSObject, URLSessionDownloadDelegate, @unch
 
         guard let state else { return }
 
+        // The file is the server's error message here, not what we asked for
+        if let response = Labrador.failedResponse(downloadTask.response) {
+            let error = Labrador.statusError(
+                for: state.clientRequest,
+                response: response,
+                data: Self.errorBody(at: location, timber: state.timber),
+                timber: state.timber,
+            )
+            state.continuation.yield(.failed(error))
+            return
+        }
+
         let totalWritten = downloadTask.countOfBytesReceived
         let totalExpected = downloadTask.countOfBytesExpectedToReceive
         state.continuation.yield(
@@ -169,6 +187,29 @@ final class LabradorSessionDelegate: NSObject, URLSessionDownloadDelegate, @unch
     }
 
     // MARK: - Helpers
+
+    private static let errorBodyLimit = 64 * 1024  // 64KB
+
+    /// The start of a failed download's body, enough for an error message.
+    private static func errorBody(at location: URL, timber: Timber) -> Data {
+        do {
+            let file = try FileHandle(forReadingFrom: location)
+            defer { timber.do("close error body") { try file.close() } }
+
+            let data = try file.read(upToCount: errorBodyLimit) ?? Data()
+            guard data.count == errorBodyLimit else { return data }
+
+            // We may have cut a character in half, and then the body wouldn't
+            // decode as text. A UTF-8 character is 4 bytes at most.
+            let text = (0...3).lazy
+                .map { data.dropLast($0) }
+                .first { String(data: $0, encoding: .utf8) != nil }
+            return text ?? data
+        } catch {
+            timber.error("Unable to read the error body: \(error)")
+            return Data()
+        }
+    }
 
     private static func seconds(from duration: Duration) -> Double {
         let components = duration.components

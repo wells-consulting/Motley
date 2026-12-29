@@ -14,9 +14,10 @@ public extension Labrador {
         /// Some bytes were sent. `totalBytes` is `nil` when the size isn't
         /// known.
         case progress(bytesSent: Int64, totalBytes: Int64?)
-        /// The upload finished with the response body.
+        /// The server returned a 2xx status, with this response body.
         case completed(Data)
-        /// The upload failed.
+        /// The upload failed. This is a ``LabradorError`` when the server
+        /// returned any other status.
         case failed(any Error)
     }
 
@@ -54,19 +55,30 @@ public extension Labrador {
         let urlRequest = urlRequestWithUpdatedHeaders(from: clientRequest)
 
         let urlSession = urlSession
+        let timber = timber
 
         return AsyncStream { continuation in
             let task = Task {
                 let delegate = UploadProgressDelegate(continuation: continuation)
 
                 do {
-                    let (responseData, _) = try await urlSession.upload(
+                    let (responseData, urlResponse) = try await urlSession.upload(
                         for: urlRequest,
                         from: body,
                         delegate: delegate,
                     )
 
-                    continuation.yield(.completed(responseData))
+                    if let response = Self.failedResponse(urlResponse) {
+                        let error = Self.statusError(
+                            for: clientRequest,
+                            response: response,
+                            data: responseData,
+                            timber: timber,
+                        )
+                        continuation.yield(.failed(error))
+                    } else {
+                        continuation.yield(.completed(responseData))
+                    }
                 } catch is CancellationError {
                     // Stream was cancelled; nothing to yield
                 } catch {

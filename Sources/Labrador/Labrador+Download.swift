@@ -14,9 +14,10 @@ extension Labrador {
         /// Some bytes arrived. `totalBytes` is `nil` when the server didn't
         /// say how large the body is.
         case progress(bytesReceived: Int64, totalBytes: Int64?)
-        /// The download finished with the whole body.
+        /// The server returned a 2xx status, with this body.
         case completed(Data)
-        /// The download failed.
+        /// The download failed. This is a ``LabradorError`` when the server
+        /// returned any other status.
         case failed(any Error)
     }
 
@@ -44,11 +45,24 @@ extension Labrador {
         let urlRequest = urlRequestWithUpdatedHeaders(from: clientRequest)
 
         let urlSession = urlSession
+        let timber = timber
 
         return AsyncStream { continuation in
             let task = Task {
                 do {
                     let (data, urlResponse) = try await urlSession.data(for: urlRequest)
+
+                    if let response = Self.failedResponse(urlResponse) {
+                        let error = Self.statusError(
+                            for: clientRequest,
+                            response: response,
+                            data: data,
+                            timber: timber,
+                        )
+                        continuation.yield(.failed(error))
+                        continuation.finish()
+                        return
+                    }
 
                     let totalBytes: Int64? = {
                         let expected = urlResponse.expectedContentLength
@@ -84,13 +98,14 @@ extension Labrador {
         /// Some bytes were written. `totalBytes` and `speed` are `nil` when the
         /// server or the system doesn't provide them.
         case progress(bytesWritten: Int64, totalBytes: Int64?, speed: Double?)
-        /// The download finished at this temporary URL. Move the file before
-        /// the system clears the temporary directory.
+        /// The server returned a 2xx status, and the body is at this temporary
+        /// URL. Move the file before the system clears the temporary directory.
         case completed(tempFileURL: URL)
         /// The download was canceled, with resume data when the server supports
         /// it.
         case cancelled(resumeData: Data?)
-        /// The download failed.
+        /// The download failed. This is a ``LabradorError`` when the server
+        /// returned any other status, with up to 64KB of the response body.
         case failed(any Error)
     }
 
@@ -173,6 +188,7 @@ extension Labrador {
 
         let sessionDelegate = sessionDelegate
         let session = urlSession
+        let timber = timber
         let throttleInterval = progressThrottleInterval ?? 0.5
 
         var controller: FileDownloadTaskController?
@@ -194,6 +210,8 @@ extension Labrador {
 
             sessionDelegate?.register(
                 continuation,
+                clientRequest: clientRequest,
+                timber: timber,
                 progressThrottleInterval: throttleInterval,
                 for: downloadTask.taskIdentifier
             )

@@ -294,35 +294,57 @@ public actor Labrador {
             timber.debug(message)
         }
 
-        // Unrecoverable error: status code must be known
-
-        guard let statusCode = StatusCode(rawValue: httpURLResponse.statusCode) else {
-            throw LabradorError(
-                summary: "The server returned an unexpected response.",
-                details:
-                    "\(httpURLResponse.statusCode) \(HTTPURLResponse.localizedString(forStatusCode: httpURLResponse.statusCode)).",
-                clientRequest: clientRequest,
-                httpURLResponse: httpURLResponse,
-                responseData: data,
-            )
-        }
-
         // Failure is not an option
 
-        guard statusCode.isSuccess else {
-            let bodyText = String(data: data, encoding: .utf8).map { String($0.prefix(2000)) }
-            timber.error("\(statusCode.description): \(bodyText ?? "(no body)")")
-            throw LabradorError(
-                summary: Self.userFacingSummary(for: statusCode),
-                details: statusCode.description,
-                clientRequest: clientRequest,
-                httpURLResponse: httpURLResponse,
-                responseData: data,
-                responseBody: bodyText,
-            )
+        guard let statusCode = StatusCode(rawValue: httpURLResponse.statusCode), statusCode.isSuccess else {
+            throw Self.statusError(for: clientRequest, response: httpURLResponse, data: data, timber: timber)
         }
 
         return DispatchResult(data: data, response: httpURLResponse, timing: timing)
+    }
+
+    // MARK: - Failed Status
+
+    /// The response, when it's HTTP and its status is outside 200-299.
+    ///
+    /// Uploads and downloads use this. They accept any 2xx, even one
+    /// `StatusCode` doesn't have a case for.
+    static func failedResponse(_ response: URLResponse?) -> HTTPURLResponse? {
+        guard let response = response as? HTTPURLResponse, !(200..<300).contains(response.statusCode) else {
+            return nil
+        }
+        return response
+    }
+
+    /// Logs a failed status and returns the error for it.
+    static func statusError(
+        for clientRequest: ClientRequest,
+        response: HTTPURLResponse,
+        data: Data,
+        timber: Timber,
+    ) -> LabradorError {
+
+        guard let statusCode = StatusCode(rawValue: response.statusCode) else {
+            return LabradorError(
+                summary: "The server returned an unexpected response.",
+                details:
+                    "\(response.statusCode) \(HTTPURLResponse.localizedString(forStatusCode: response.statusCode)).",
+                clientRequest: clientRequest,
+                httpURLResponse: response,
+                responseData: data,
+            )
+        }
+
+        let bodyText = String(data: data, encoding: .utf8).map { String($0.prefix(2000)) }
+        timber.error("\(statusCode.description): \(bodyText ?? "(no body)")")
+        return LabradorError(
+            summary: userFacingSummary(for: statusCode),
+            details: statusCode.description,
+            clientRequest: clientRequest,
+            httpURLResponse: response,
+            responseData: data,
+            responseBody: bodyText,
+        )
     }
 
     // MARK: - Retry Delay

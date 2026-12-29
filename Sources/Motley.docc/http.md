@@ -131,6 +131,9 @@ disk and returns a ``Labrador/FileDownloadTransfer``. It reports a temporary
 file URL, and you move the file before the system clears the temporary
 directory. It can also return resume data when a download is canceled.
 
+All three finish with `.failed` and a ``LabradorError`` when the status isn't
+2xx. For `downloadToFile` the error has up to 64KB of the response body.
+
 ## Headers and auth
 
 `header(_:)`, `setHeader(_:to:)` and `removeHeader(_:)` change the headers the
@@ -148,9 +151,9 @@ between requests unless you use a ``RateLimiter``. It also doesn't cache beyond
 what `URLSession` does. It logs retries and failed status codes without being
 asked; ``Labrador/LogOptions`` adds the request and response lines.
 
-A non-2xx status throws ``LabradorError``. The error keeps the request, the
-response, the body and the timing, which is enough for an error screen or a
-support report.
+A non-2xx status throws ``LabradorError``, or fails an upload or download with
+one. The error keeps the request, the response, the body and the timing, which
+is enough for an error screen or a support report.
 
 ## Trust and the local network
 
