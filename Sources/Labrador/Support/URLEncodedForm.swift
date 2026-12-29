@@ -27,7 +27,9 @@ public final class URLEncodedForm: SummaryProviding {
         components.queryItems = parameters.map {
             URLQueryItem(name: "\($0.key)", value: "\($0.value)")
         }
-        return Data((components.percentEncodedQuery ?? "").utf8)
+        // URLComponents leaves "+" alone, but a server decodes it as a space
+        let query = (components.percentEncodedQuery ?? "").replacing("+", with: "%2B")
+        return Data(query.utf8)
     }
 
     /// Adds a field, replacing any value already under the same name.
