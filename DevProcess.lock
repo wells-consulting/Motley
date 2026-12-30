@@ -1,0 +1,4 @@
+# Files copied from DevProcess by its bin/sync.sh. Change them there.
+254e7ca8b5aa75d20f413119be3ff3675b2b207c6ccfdd0452905d19b0ae7a82  AGENTS-base.md
+e9e8a78102287cca887393b40fa475afa68a3272b50edcf3598e3dcfff8eb331  Scripts/check-shared.sh
+edf10bd1833d66158d4bbcb51322b4f6d5e07a3b64880c3162c105cdc9f71058  VOICE.md

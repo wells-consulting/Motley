@@ -4,12 +4,13 @@ Motley is the Swift toolkit our apps are built on: HTTP, JSON, logging, CSV,
 secure storage, location and the SF Symbol names. They take it by version, so a
 change isn't live until it's tagged.
 
-Read [VOICE.md](VOICE.md) before you write a comment, a doc comment, a name, a
-log message, UI text or a commit message. If this file and VOICE.md disagree,
-VOICE.md wins.
+Read [VOICE.md](VOICE.md) and [TERMS.md](TERMS.md) before you write a comment,
+a doc comment, a name, a log message, UI text, or a commit message. Read
+[AGENTS-base.md](AGENTS-base.md) before you change code. If this file and
+VOICE.md disagree, VOICE.md wins.
 
 `motley-change` in `.agents/skills/` is the procedure: the module map, how to
-prove a change, and how to tag and re-pin it. This file is the rules.
+prove a change, and how to tag and re-pin it. This file is the project rules.
 
 ## The package
 
@@ -38,12 +39,6 @@ One module, `Motley`, one product, and a folder per job under `Sources/`:
 
 ## Rules
 
-- No `try?`. Handle the error, or `log.do("activity") { ... }` when a failure
-  is allowed.
-- No global functions or variables. Scope them to an enum.
-- No `Formatter` subclasses and no `String(format:)`. FormatStyle, and
-  `Text(_, format:)` in a view.
-- No `DispatchQueue`. Async/await first.
 - No UIKit or AppKit. This is the model and network layer; anything that draws
   belongs in the app.
 - The public API is shared by more than one repo, so a rename or a removed
@@ -54,6 +49,8 @@ One module, `Motley`, one product, and a folder per job under `Sources/`:
 `AI-DISCLOSURE.md` is the same file in every package I publish. If you change it, change it in all of them.
 
 ## Build and test
+
+Builds and tests go through `xq`; see [AGENTS-base.md](AGENTS-base.md).
 
 ```sh
 swift build
@@ -71,8 +68,8 @@ remembers the revision it first saw for each version, so a tag that moves
 fails the resolve on every machine that already had the old one. That's why
 `v1.1.0` had to be replaced by `v1.2.0` instead of fixed in place.
 
-- `.githooks/pre-push` refuses a push that moves or deletes a tag the remote
-  already has. Turn the hooks on in a clone with
+- `.githooks/pre-push` checks `DevProcess.lock` and refuses a push that moves
+  or deletes a tag the remote already has. Turn the hooks on in a clone with
   `git config core.hooksPath .githooks`.
 - To release a change, bump `MotleyInfo.version` and tag a number nobody has
   used. If the hook fires, that's the answer, not an obstacle.

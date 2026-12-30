@@ -2,8 +2,8 @@
 #
 # check-voice.sh
 #
-# Counts the words and punctuation VOICE.md says to avoid, so we can see them
-# go down as we clean up.
+# Counts the words and punctuation VOICE.md and TERMS.md say to avoid, so we
+# can see them go down as we clean up.
 #
 # Usage:
 #   check-voice.sh                    Counts per folder, comments only
@@ -18,7 +18,7 @@
 # just a count. The file header's dash is left out.
 #
 # The block below is the only part that differs between repos. Everything after
-# it is the same in all five, so a fix belongs in every copy.
+# it is the same everywhere, so a fix belongs in every copy.
 
 set -euo pipefail
 
@@ -74,7 +74,7 @@ if [[ "${1:-}" == "--diff" ]]; then
                 hits=$((hits + 1))
             fi
         done
-    done < <(git diff "$rev" --unified=0 --no-color -- . ':!VOICE.md' ':!**/check-voice.sh' |
+    done < <(git diff "$rev" --unified=0 --no-color -- . ':!VOICE.md' ':!TERMS.md' ':!**/check-voice.sh' |
         awk '/^\+\+\+ b\// { file = substr($0, 7); next }
              /^\+/ && !/^\+\+\+/ { print file ": " substr($0, 2) }')
     echo "$hits hits"

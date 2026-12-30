@@ -5,7 +5,9 @@ description: Use when changing Motley, the shared Swift package: adding or fixin
 
 # Changing Motley
 
-`AGENTS.md` carries the rules. This is the procedure around them.
+`AGENTS.md` and `AGENTS-base.md` hold the rules. This is the procedure around them.
+
+Read `VOICE.md` and `TERMS.md` before writing any comment, doc comment, name, log message, or commit message.
 
 ## 1. Modules
 
@@ -19,34 +21,27 @@ description: Use when changing Motley, the shared Swift package: adding or fixin
 | `Keeper` | storage helpers |
 | `Location` | location |
 | `FuzzyDate` | date phrasing |
-| `Sun` | the sun's position, sunrise and sunset |
+| `Sun` | the sun’s position, sunrise, and sunset |
 | `Infrastructure` | shared internals |
 
-`SFSymbol` lives here too and every app draws symbols through it. No file may name an SF Symbol as a string.
+`SFSymbol` lives here too, and every app draws symbols through it. No file may name an SF Symbol as a string.
 
-## 2. Rules that bite
+## 2. Prove it
 
-- No `try?`. Handle it, or `log.do("activity") { ... }` when a failure is allowed.
-- No global functions or variables. Scope them to an enum: `enum Global { static ... }`.
-- No `Formatter` subclasses, no C-style `String(format:)`. FormatStyle and `Text(_, format:)`.
-- No `DispatchQueue`. Swift 6.2 strict concurrency, async/await first.
-- One type per file, sorted imports, trailing commas, attributes on their own line.
-
-## 3. Prove it
+Builds and tests go through `xq`; see “Build queue” in `AGENTS-base.md`.
 
 ```sh
-swift build
-swift test
+xq run --label "Motley tests" -- swift test
 Scripts/format.sh    # swift format
 ```
 
 SwiftLint runs as a build plugin, so a warning is a failure, not a note.
 
-## 4. Release, because the apps pin a version
+## 3. Release, because the apps pin a version
 
-Motley is consumed by other repos, all by version. A change isn't visible to them until it's tagged.
+Motley is consumed by other repos, all by version. A change isn’t visible to them until it’s tagged.
 
-1. Commit with the repo's style: `v1.2.3 – Adds the retry-after header`. An assistant's body ends with `Assisted-by: AI (<model>)`, never a `Co-Authored-By` or "Generated with" line.
+1. Commit with the repo’s style: `v1.2.3 – Adds the retry-after header`. An assistant’s body ends with `Assisted-by: AI (<model>)`, never a `Co-Authored-By` or “Generated with” line.
 2. Tag it with `git tag -a v1.2.3 -m "v1.2.3"`, so the tag carries a tagger and a date.
 3. Push the branch and the tag by name:
 
@@ -67,10 +62,10 @@ Motley is consumed by other repos, all by version. A change isn't visible to the
 
 ## Checklist
 
-- [ ] No `try?`, no SF Symbol strings, no global free functions
+- [ ] VOICE.md and TERMS.md read if any text was written
 - [ ] `swift build` and `swift test` pass, lint clean
 - [ ] Formatted
-- [ ] An assistant's commit ends `Assisted-by: AI (<model>)`, with no `Co-Authored-By`
+- [ ] An assistant’s commit ends `Assisted-by: AI (<model>)`, with no `Co-Authored-By`
 - [ ] Tagged and pushed if the apps need it
 - [ ] The tag is a number nobody has used, and `Scripts/check-tags.sh` is clean
-- [ ] Consumers' pins raised and resolved
+- [ ] Consumers’ pins raised and resolved
