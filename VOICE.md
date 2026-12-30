@@ -9,7 +9,7 @@ The short version: **plain words, short names, say what you mean, and it’s OK 
 ## Punctuation and spelling
 
 - **Use the Oxford comma.** Put a comma before the last item in a list of three or more: “scenes, performers, studios, and tags.” This applies everywhere: prose, comments, docs, UI text, and commit messages.
-- **Use typographic quotes.** Use Mac smart quotes in prose and UI text: “double” and ‘single’. Type the characters directly instead of a Unicode escape or an HTML entity. Straight quotes stay in code, commands, and strings that must match an API.
+- **Use typographic quotes.** Use Mac smart quotes in comments, docs, UI text, and commit messages: “double” and ‘single’. Type the characters directly instead of a Unicode escape or an HTML entity. Straight quotes stay in code, commands, and strings that must match an API.
 - **Use em dashes sparingly.** An em dash (—) is fine now and then, the way you’d use one in an email. It stops being fine when every other sentence has one, or when it’s carrying the sentence. A period, a comma, or parentheses usually read better. Don’t stack colons and semicolons into one long clever sentence. Two short sentences beat one long one.
 - **Write American English.** Use American spelling everywhere: comments, names, log messages, UI text, docs, and commits. Write “color”, not “colour”, and the same for “center”, “gray”, “analyze”, “canceled”, “license”, and “behavior”. Apple’s names stay the way Apple spells them, even an odd British one like `Task.isCancelled`. So do saved keys, column names, and the JSON an API sends back.
 

@@ -47,6 +47,7 @@ CHECKS=(
     "seam|\bseams?\b"
     "carries|\bcarr(y|ies|ied)\b"
     "own|'s own\b|\bits own\b"
+    "esc quote|\\\\u\\{?201[cCdDeEfF]\\}?"
     "lands|\blands?( with)?\b"
     "honest|\bhonest"
 )
