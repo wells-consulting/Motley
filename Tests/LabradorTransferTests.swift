@@ -4,6 +4,10 @@
 //
 
 import Foundation
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 import Motley
 import Testing
 
@@ -71,12 +75,14 @@ struct LabradorTransferTests {
         return endings
     }
 
-    private func downloadToFile(_ path: String) async throws -> [Ending] {
-        let server = try LocalServer()
-        defer { server.stop() }
-        let request = URLRequest(url: try await server.start().appending(path: path))
-        return try await endings(of: Labrador().downloadToFile(request))
-    }
+    #if canImport(Network)
+        private func downloadToFile(_ path: String) async throws -> [Ending] {
+            let server = try LocalServer()
+            defer { server.stop() }
+            let request = URLRequest(url: try await server.start().appending(path: path))
+            return try await endings(of: Labrador().downloadToFile(request))
+        }
+    #endif
 
     /// The error a normal request throws for this status.
     private func requestError(_ status: Int) async throws -> LabradorError {
@@ -128,47 +134,49 @@ struct LabradorTransferTests {
         try await expectFailure(await downloadInMemory(status), status)
     }
 
-    @Test("A 2xx file download completes with the body", arguments: [200, 206])
-    func downloadToFileCompletes(status: Int) async throws {
-        let endings = try await downloadToFile("status/\(status)")
-        #expect(endings.count == 1)
-        #expect(endings.first?.data == Data("Body for \(status)".utf8))
-    }
-
-    @Test("A file download fails on a bad status", arguments: [404, 500, 520])
-    func downloadToFileFails(status: Int) async throws {
-        try await expectFailure(try await downloadToFile("status/\(status)"), status)
-    }
-
-    @Test("A failed file download keeps only the start of a large body")
-    func downloadToFileLargeError() async throws {
-        let endings = try await downloadToFile("large/500")
-        #expect(endings.count == 1)
-        let error = try #require(endings.first?.error)
-        let data = try #require(error.responseData)
-
-        #expect(error.statusCode == .internalServerError)
-        #expect(data.count <= 65_536)
-        #expect(LocalServer.largeBody.starts(with: data))
-        #expect(error.responseBody?.count == 2000)
-    }
-
-    @Test("A resumed file download completes on a 206")
-    func downloadToFileResumes() async throws {
-        let server = try LocalServer()
-        defer { server.stop() }
-        let request = URLRequest(url: try await server.start().appending(path: "resume"))
-        let client = Labrador()
-
-        // Cancel once some of the first half is on disk
-        let first = await client.downloadToFile(request, progressThrottleInterval: 0)
-        for await event in first.events {
-            if case .progress = event { break }
+    #if canImport(Network)
+        @Test("A 2xx file download completes with the body", arguments: [200, 206])
+        func downloadToFileCompletes(status: Int) async throws {
+            let endings = try await downloadToFile("status/\(status)")
+            #expect(endings.count == 1)
+            #expect(endings.first?.data == Data("Body for \(status)".utf8))
         }
-        let resumeData = try #require(await first.cancelProducingResumeData())
 
-        let endings = try await endings(of: client.downloadToFile(request, resumeData: resumeData))
-        #expect(endings.count == 1)
-        #expect(endings.first?.data == LocalServer.resumeBody)
-    }
+        @Test("A file download fails on a bad status", arguments: [404, 500, 520])
+        func downloadToFileFails(status: Int) async throws {
+            try await expectFailure(try await downloadToFile("status/\(status)"), status)
+        }
+
+        @Test("A failed file download keeps only the start of a large body")
+        func downloadToFileLargeError() async throws {
+            let endings = try await downloadToFile("large/500")
+            #expect(endings.count == 1)
+            let error = try #require(endings.first?.error)
+            let data = try #require(error.responseData)
+
+            #expect(error.statusCode == .internalServerError)
+            #expect(data.count <= 65_536)
+            #expect(LocalServer.largeBody.starts(with: data))
+            #expect(error.responseBody?.count == 2000)
+        }
+
+        @Test("A resumed file download completes on a 206")
+        func downloadToFileResumes() async throws {
+            let server = try LocalServer()
+            defer { server.stop() }
+            let request = URLRequest(url: try await server.start().appending(path: "resume"))
+            let client = Labrador()
+
+            // Cancel once some of the first half is on disk
+            let first = await client.downloadToFile(request, progressThrottleInterval: 0)
+            for await event in first.events {
+                if case .progress = event { break }
+            }
+            let resumeData = try #require(await first.cancelProducingResumeData())
+
+            let endings = try await endings(of: client.downloadToFile(request, resumeData: resumeData))
+            #expect(endings.count == 1)
+            #expect(endings.first?.data == LocalServer.resumeBody)
+        }
+    #endif
 }

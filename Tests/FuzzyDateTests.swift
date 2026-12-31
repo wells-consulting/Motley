@@ -276,7 +276,14 @@ struct FuzzyDateTests {
     @Test func `displayString full date matches parser`() throws {
         let fd = try #require(FuzzyDate("2024-06-15"))
         #expect(fd.displayString == FuzzyDateParser.displayString(from: "2024-06-15"))
-        #expect(fd.displayString == "June 15, 2024")
+        #if canImport(Darwin)
+            #expect(fd.displayString == "June 15, 2024")
+        #else
+            // Linux Foundation formats with en_001 by default, which puts the day first.
+            #expect(fd.displayString.contains("June"))
+            #expect(fd.displayString.contains("15"))
+            #expect(fd.displayString.contains("2024"))
+        #endif
     }
 
     @Test func `displayString year-month matches parser`() throws {
@@ -293,7 +300,13 @@ struct FuzzyDateTests {
 
     @Test func `displayString historical date`() throws {
         let fd = try #require(FuzzyDate("1995-03-15"))
-        #expect(fd.displayString == "March 15, 1995")
+        #if canImport(Darwin)
+            #expect(fd.displayString == "March 15, 1995")
+        #else
+            #expect(fd.displayString.contains("March"))
+            #expect(fd.displayString.contains("15"))
+            #expect(fd.displayString.contains("1995"))
+        #endif
     }
 
     @Test func `monthYearString full date matches parser`() throws {

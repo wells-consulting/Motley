@@ -5,6 +5,10 @@
 
 import Foundation
 
+#if canImport(FoundationNetworking)
+    public import FoundationNetworking
+#endif
+
 struct RedactedHTTPResponse {
     let statusCode: Int
     let url: String?

@@ -4,7 +4,10 @@
 //
 
 import Foundation
-import os
+
+#if canImport(os)
+    import os
+#endif
 
 /// A `Timber` instance may be bound to a ``Channel`` at init to persist
 /// entries at or above `minimumPersistedLevel` to disk. Any number of
@@ -55,7 +58,9 @@ public struct Timber: Sendable {
     let formatting: Formatting?
     let channel: Channel?
     let minimumPersistedLevel: TimberLogLevel
-    private let logger: os.Logger
+    #if canImport(os)
+        private let logger: os.Logger
+    #endif
 
     // MARK: - Initializers
 
@@ -83,7 +88,28 @@ public struct Timber: Sendable {
         self.formatting = formatting
         self.channel = channel
         self.minimumPersistedLevel = minimumPersistedLevel
-        self.logger = os.Logger(subsystem: subsystem, category: category)
+        #if canImport(os)
+            self.logger = os.Logger(subsystem: subsystem, category: category)
+        #endif
+    }
+
+    // MARK: - Console
+
+    private func emit(_ message: String, level: TimberLogLevel) {
+        #if canImport(os)
+            switch level {
+            case .debug:
+                logger.debug("\(message)")
+            case .info:
+                logger.info("\(message)")
+            case .notice:
+                logger.notice("\(message)")
+            case .error:
+                logger.error("\(message)")
+            }
+        #else
+            print("[\(subsystem)] \(level.rawValue): \(message)")
+        #endif
     }
 
     // MARK: - Persistence
@@ -135,7 +161,7 @@ public struct Timber: Sendable {
             function: function,
             line: line
         )
-        logger.debug("\(formatted)")
+        emit(formatted, level: .debug)
         persist(
             level: .debug,
             message: message,
@@ -162,7 +188,7 @@ public struct Timber: Sendable {
             function: function,
             line: line
         )
-        logger.info("\(formatted)")
+        emit(formatted, level: .info)
         persist(
             level: .info,
             message: message,
@@ -189,7 +215,7 @@ public struct Timber: Sendable {
             function: function,
             line: line
         )
-        logger.notice("\(formatted)")
+        emit(formatted, level: .notice)
         persist(
             level: .notice,
             message: message,
@@ -216,7 +242,7 @@ public struct Timber: Sendable {
             function: function,
             line: line
         )
-        logger.error("\(formatted)")
+        emit(formatted, level: .error)
         persist(
             level: .error,
             message: message,
@@ -251,7 +277,7 @@ public struct Timber: Sendable {
             function: function,
             line: line
         )
-        logger.error("\(formatted)")
+        emit(formatted, level: .error)
         persist(
             level: .error,
             message: taskMessage,
@@ -280,7 +306,7 @@ public struct Timber: Sendable {
             function: function,
             line: line
         )
-        logger.error("\(formatted)")
+        emit(formatted, level: .error)
         persist(
             level: .error,
             message: errorMessage,

@@ -3,7 +3,9 @@
 // Copyright 2025-2026 Wells Consulting.
 //
 
-import Compression
+#if canImport(Compression)
+    import Compression
+#endif
 import Foundation
 
 /// Reads files out of a zip in memory. ``Zipper`` writes them; this reads
@@ -11,6 +13,8 @@ import Foundation
 ///
 /// Only stored and DEFLATE entries, no encryption and no zip64, which is what
 /// an `.xlsx` workbook uses. Small archives only, since it unzips all at once.
+/// On Linux, DEFLATE entries throw ``ReadError/unsupportedEntry(_:)`` because
+/// Apple's Compression framework isn't available.
 public struct Unzipper {
 
     // MARK: - Errors
@@ -88,8 +92,10 @@ public struct Unzipper {
         switch entry.method {
         case 0:
             return compressed
-        case 8:
-            return try Self.inflate(compressed, size: entry.uncompressedSize, name: path)
+        #if canImport(Compression)
+            case 8:
+                return try Self.inflate(compressed, size: entry.uncompressedSize, name: path)
+        #endif
         default:
             throw ReadError.unsupportedEntry(path)
         }
@@ -149,38 +155,40 @@ public struct Unzipper {
         return entries
     }
 
-    /// Raw DEFLATE, which `COMPRESSION_ZLIB` decodes (there's no zlib header).
-    private static func inflate(_ compressed: Data, size: Int, name: String) throws -> Data {
-        guard size > 0 else {
-            return Data()
-        }
-
-        var output = Data(count: size)
-        let written = output.withUnsafeMutableBytes { destination in
-            compressed.withUnsafeBytes { source in
-                guard let destination = destination.bindMemory(to: UInt8.self).baseAddress,
-                    let source = source.bindMemory(to: UInt8.self).baseAddress
-                else {
-                    return 0
-                }
-
-                return compression_decode_buffer(
-                    destination,
-                    size,
-                    source,
-                    compressed.count,
-                    nil,
-                    COMPRESSION_ZLIB,
-                )
+    #if canImport(Compression)
+        /// Raw DEFLATE, which `COMPRESSION_ZLIB` decodes (there's no zlib header).
+        private static func inflate(_ compressed: Data, size: Int, name: String) throws -> Data {
+            guard size > 0 else {
+                return Data()
             }
-        }
 
-        guard written == size else {
-            throw ReadError.corruptEntry(name)
-        }
+            var output = Data(count: size)
+            let written = output.withUnsafeMutableBytes { destination in
+                compressed.withUnsafeBytes { source in
+                    guard let destination = destination.bindMemory(to: UInt8.self).baseAddress,
+                        let source = source.bindMemory(to: UInt8.self).baseAddress
+                    else {
+                        return 0
+                    }
 
-        return output
-    }
+                    return compression_decode_buffer(
+                        destination,
+                        size,
+                        source,
+                        compressed.count,
+                        nil,
+                        COMPRESSION_ZLIB,
+                    )
+                }
+            }
+
+            guard written == size else {
+                throw ReadError.corruptEntry(name)
+            }
+
+            return output
+        }
+    #endif
 }
 
 extension Data {

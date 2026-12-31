@@ -5,11 +5,17 @@
 
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 final class LabradorSessionDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
 
     // MARK: - Properties
 
-    private let certificateDelegate: SelfSignedCertificateDelegate?
+    #if canImport(Security)
+        private let certificateDelegate: SelfSignedCertificateDelegate?
+    #endif
     private let clock = ContinuousClock()
     private let lock = NSLock()
     private var states: [Int: DownloadState] = [:]
@@ -17,12 +23,14 @@ final class LabradorSessionDelegate: NSObject, URLSessionDownloadDelegate, @unch
     // MARK: - Init
 
     init(trustSelfSignedCertificates: Bool, certificatePin: String? = nil) {
-        self.certificateDelegate =
-            if trustSelfSignedCertificates {
-                SelfSignedCertificateDelegate(pin: certificatePin)
-            } else {
-                nil
-            }
+        #if canImport(Security)
+            self.certificateDelegate =
+                if trustSelfSignedCertificates {
+                    SelfSignedCertificateDelegate(pin: certificatePin)
+                } else {
+                    nil
+                }
+        #endif
     }
 
     // MARK: - Registration
@@ -61,31 +69,33 @@ final class LabradorSessionDelegate: NSObject, URLSessionDownloadDelegate, @unch
         return states.removeValue(forKey: taskID)?.continuation
     }
 
-    // MARK: - URLSessionDelegate (TLS)
+    #if canImport(Security)
+        // MARK: - URLSessionDelegate (TLS)
 
-    func urlSession(
-        _ session: URLSession,
-        didReceive challenge: URLAuthenticationChallenge,
-    ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        handleChallenge(challenge)
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        didReceive challenge: URLAuthenticationChallenge,
-    ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        handleChallenge(challenge)
-    }
-
-    private func handleChallenge(
-        _ challenge: URLAuthenticationChallenge,
-    ) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        guard let certificateDelegate else {
-            return (.performDefaultHandling, nil)
+        func urlSession(
+            _ session: URLSession,
+            didReceive challenge: URLAuthenticationChallenge,
+        ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+            handleChallenge(challenge)
         }
-        return certificateDelegate.handleChallenge(challenge)
-    }
+
+        func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            didReceive challenge: URLAuthenticationChallenge,
+        ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+            handleChallenge(challenge)
+        }
+
+        private func handleChallenge(
+            _ challenge: URLAuthenticationChallenge,
+        ) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+            guard let certificateDelegate else {
+                return (.performDefaultHandling, nil)
+            }
+            return certificateDelegate.handleChallenge(challenge)
+        }
+    #endif
 
     // MARK: - URLSessionDownloadDelegate
 

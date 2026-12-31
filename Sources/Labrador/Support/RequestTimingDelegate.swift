@@ -5,6 +5,10 @@
 
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// Collects the metrics URLSession reports for one task attempt.
 final class RequestTimingDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
 

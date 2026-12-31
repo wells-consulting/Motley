@@ -15,9 +15,9 @@ Swift 6.4, Swift 6 language mode, strict concurrency.
 | tvOS | 18 |
 | watchOS | 11 |
 | macOS | 15 |
+| Linux | Swift 6.4 |
 
-The package is Apple platforms only. `Keeper` uses the Security framework,
-`Location` uses CoreLocation, and `Timber` uses `os.Logger`.
+On Linux, the keychain `Keeper`, `Location`, `Zipper`, certificate pinning, DEFLATE zip reading, and `UUID.init(derivedFrom:)` are absent. `Timber` writes to standard output instead of `os.Logger`.
 
 ## Install
 

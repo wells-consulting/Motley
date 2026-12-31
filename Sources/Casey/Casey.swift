@@ -61,7 +61,11 @@ public final class Casey {
                 create: true,
             ).appendingPathComponent(filename)
 
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            #if canImport(Darwin)
+                try data.write(to: url, options: [.atomic, .completeFileProtection])
+            #else
+                try data.write(to: url, options: .atomic)
+            #endif
         } catch {
             throw .saveToDownloadsFolder(
                 filename: filename,
@@ -81,7 +85,11 @@ public final class Casey {
         let data = Data(text.utf8)
 
         do {
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            #if canImport(Darwin)
+                try data.write(to: url, options: [.atomic, .completeFileProtection])
+            #else
+                try data.write(to: url, options: .atomic)
+            #endif
         } catch {
             throw .saveTo(url, data: data, error: error)
         }

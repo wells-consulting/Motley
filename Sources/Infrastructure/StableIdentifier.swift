@@ -21,13 +21,18 @@ public struct StableIdentifier: Sendable {
     /// launch.
     public let phrase: String
 
-    /// Creates a stable identifier backed by the Keychain.
+    /// Creates a stable identifier backed by the Keychain, or memory on Linux.
     ///
     /// - Parameter seedKey: Keychain key that persists the seed. Defaults to a
     ///   package-wide key shared by all callers; pass a distinct key to scope
     ///   identifiers to a single feature.
     public init(seedKey: String? = nil) {
-        let keeper = Keeper()
+        let keeper: any SecureStoring
+        #if canImport(Security)
+            keeper = Keeper()
+        #else
+            keeper = InMemoryKeeper()
+        #endif
         let key = seedKey ?? Self.defaultSeedKey
         let seed = Self.loadOrCreateSeed(with: keeper, forKey: key)
         let adjective = WordList.adjectives[Int((seed >> 32) % UInt64(WordList.adjectives.count))]
@@ -54,7 +59,7 @@ public struct StableIdentifier: Sendable {
 
     private static let defaultSeedKey = "motley.stableid.seed"
 
-    private static func loadOrCreateSeed(with keeper: Keeper, forKey key: String) -> UInt64 {
+    private static func loadOrCreateSeed(with keeper: any SecureStoring, forKey key: String) -> UInt64 {
         // swiftlint:disable no_try_question
         if let seed = try? keeper.load(UInt64.self, forKey: key) {
             return seed

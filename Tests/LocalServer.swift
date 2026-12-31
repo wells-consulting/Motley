@@ -3,11 +3,13 @@
 // Copyright 2025-2026 Wells Consulting.
 //
 
-import Foundation
-import Network
-import Synchronization
+#if canImport(Network)
 
-/// A small HTTP server on 127.0.0.1.
+    import Foundation
+    import Network
+    import Synchronization
+
+    /// A small HTTP server on 127.0.0.1.
 ///
 /// `downloadToFile` only works with the session Labrador creates, so a
 /// `URLProtocol` stub can't get in front of it. The paths are:
@@ -138,3 +140,5 @@ final class LocalServer: Sendable {
         )
     }
 }
+
+#endif

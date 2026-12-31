@@ -4,6 +4,10 @@
 //
 
 import Foundation
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 @testable import Motley
 import Testing
 

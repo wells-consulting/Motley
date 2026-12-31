@@ -5,6 +5,10 @@
 
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// An async HTTP client built on `URLSession`.
 ///
 /// `Labrador` handles request and response logging, retries, interceptors and

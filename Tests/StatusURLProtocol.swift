@@ -4,6 +4,10 @@
 //
 
 import Foundation
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 import Motley
 
 /// Returns the status in the last path component. It has no shared state, so

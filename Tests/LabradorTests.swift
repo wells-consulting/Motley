@@ -4,7 +4,13 @@
 //
 
 import Foundation
-import Security
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+#if canImport(Security)
+    import Security
+#endif
 @testable import Motley
 import Testing
 
@@ -545,10 +551,12 @@ struct LabradorRetryHeaderTests {
     }
 }
 
-// MARK: - Certificate Pinning Tests
+#if canImport(Security)
 
-@Suite("SelfSignedCertificateDelegate pinning")
-struct SelfSignedCertificatePinningTests {
+    // MARK: - Certificate Pinning Tests
+
+    @Suite("SelfSignedCertificateDelegate pinning")
+    struct SelfSignedCertificatePinningTests {
 
     // The fixture's SHA-256, from openssl
     private static let fixtureSHA256 =
@@ -739,5 +747,7 @@ private final class TestChallengeSender: NSObject, URLAuthenticationChallengeSen
 {
     func use(_ credential: URLCredential, for challenge: URLAuthenticationChallenge) {}
     func continueWithoutCredential(for challenge: URLAuthenticationChallenge) {}
-    func cancel(_ challenge: URLAuthenticationChallenge) {}
-}
+        func cancel(_ challenge: URLAuthenticationChallenge) {}
+    }
+
+#endif

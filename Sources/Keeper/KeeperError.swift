@@ -5,6 +5,10 @@
 
 import Foundation
 
+#if canImport(Security)
+    import Security
+#endif
+
 /// A keychain operation that failed.
 public struct KeeperError: MotleyError {
 
@@ -16,8 +20,8 @@ public struct KeeperError: MotleyError {
 
     // MARK: KeychainError specific
 
-    /// The `OSStatus` returned by the Security framework, if applicable.
-    public let status: OSStatus?
+    /// The status code returned by the Security framework, if applicable.
+    public let status: Int32?
 
     // MARK: - Lifecycle
 
@@ -27,7 +31,7 @@ public struct KeeperError: MotleyError {
         summary: String,
         details: String? = nil,
         underlyingError: (any Error)? = nil,
-        status: OSStatus? = nil,
+        status: Int32? = nil,
     ) {
         self.summary = summary
         self.details = details
@@ -37,15 +41,21 @@ public struct KeeperError: MotleyError {
 
     // MARK: Factory Methods
 
+    #if canImport(Security)
+        private static let itemNotFoundStatus: Int32 = errSecItemNotFound
+    #else
+        private static let itemNotFoundStatus: Int32 = -25_300
+    #endif
+
     static func itemNotFound(key: String) -> KeeperError {
         KeeperError(
             summary: "Item not found.",
             details: "Key: \(key).",
-            status: errSecItemNotFound,
+            status: Self.itemNotFoundStatus,
         )
     }
 
-    static func saveFailed(key: String, status: OSStatus) -> KeeperError {
+    static func saveFailed(key: String, status: Int32) -> KeeperError {
         KeeperError(
             summary: "Unable to save to the keychain.",
             details: "Key: \(key), OSStatus: \(status).",
@@ -53,7 +63,7 @@ public struct KeeperError: MotleyError {
         )
     }
 
-    static func loadFailed(key: String, status: OSStatus) -> KeeperError {
+    static func loadFailed(key: String, status: Int32) -> KeeperError {
         KeeperError(
             summary: "Unable to load from the keychain.",
             details: "Key: \(key), OSStatus: \(status).",
@@ -61,7 +71,7 @@ public struct KeeperError: MotleyError {
         )
     }
 
-    static func deleteFailed(key: String, status: OSStatus) -> KeeperError {
+    static func deleteFailed(key: String, status: Int32) -> KeeperError {
         KeeperError(
             summary: "Unable to delete from the keychain.",
             details: "Key: \(key), OSStatus: \(status).",

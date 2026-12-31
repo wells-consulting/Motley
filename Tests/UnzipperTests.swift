@@ -3,7 +3,9 @@
 // Copyright 2025-2026 Wells Consulting.
 //
 
-import Compression
+#if canImport(Compression)
+    import Compression
+#endif
 import Foundation
 @testable import Motley
 import Testing
@@ -27,13 +29,19 @@ struct UnzipperTests {
 
         for file in files {
             let name = Data(file.name.utf8)
-            let payload = file.deflate ? Self.deflate(file.data) : file.data
+            #if canImport(Compression)
+                let payload = file.deflate ? Self.deflate(file.data) : file.data
+                let method: UInt16 = file.deflate ? 8 : 0
+            #else
+                let payload = file.data
+                let method: UInt16 = 0
+            #endif
             let offset = UInt32(output.count)
 
             output.append(uint32: 0x0403_4B50)
             output.append(uint16: 20)
             output.append(uint16: 0)
-            output.append(uint16: file.deflate ? 8 : 0)
+            output.append(uint16: method)
             output.append(uint16: 0)
             output.append(uint16: 0)
             output.append(uint32: 0)
@@ -48,7 +56,7 @@ struct UnzipperTests {
             directory.append(uint16: 20)
             directory.append(uint16: 20)
             directory.append(uint16: 0)
-            directory.append(uint16: file.deflate ? 8 : 0)
+            directory.append(uint16: method)
             directory.append(uint16: 0)
             directory.append(uint16: 0)
             directory.append(uint32: 0)
@@ -80,30 +88,32 @@ struct UnzipperTests {
         return output
     }
 
-    private static func deflate(_ data: Data) -> Data {
-        var output = Data(count: data.count + 64)
+    #if canImport(Compression)
+        private static func deflate(_ data: Data) -> Data {
+            var output = Data(count: data.count + 64)
 
-        let written = output.withUnsafeMutableBytes { destination in
-            data.withUnsafeBytes { source in
-                guard let destination = destination.bindMemory(to: UInt8.self).baseAddress,
-                    let source = source.bindMemory(to: UInt8.self).baseAddress
-                else {
-                    return 0
+            let written = output.withUnsafeMutableBytes { destination in
+                data.withUnsafeBytes { source in
+                    guard let destination = destination.bindMemory(to: UInt8.self).baseAddress,
+                        let source = source.bindMemory(to: UInt8.self).baseAddress
+                    else {
+                        return 0
+                    }
+
+                    return compression_encode_buffer(
+                        destination,
+                        data.count + 64,
+                        source,
+                        data.count,
+                        nil,
+                        COMPRESSION_ZLIB,
+                    )
                 }
-
-                return compression_encode_buffer(
-                    destination,
-                    data.count + 64,
-                    source,
-                    data.count,
-                    nil,
-                    COMPRESSION_ZLIB,
-                )
             }
-        }
 
-        return output.prefix(written)
-    }
+            return output.prefix(written)
+        }
+    #endif
 
     private static let text = String(repeating: "The meter is read once an hour. ", count: 40)
 
@@ -118,14 +128,16 @@ struct UnzipperTests {
         #expect(contents.map { String(decoding: $0, as: UTF8.self) } == Self.text)
     }
 
-    @Test func aDeflatedEntryComesBack() throws {
-        let archive = Self.zip([File(name: "deflated.txt", data: Data(Self.text.utf8), deflate: true)])
-        let unzipper = try Unzipper(data: archive)
+    #if canImport(Compression)
+        @Test func aDeflatedEntryComesBack() throws {
+            let archive = Self.zip([File(name: "deflated.txt", data: Data(Self.text.utf8), deflate: true)])
+            let unzipper = try Unzipper(data: archive)
 
-        let contents = try unzipper.contents(of: "deflated.txt")
+            let contents = try unzipper.contents(of: "deflated.txt")
 
-        #expect(contents.map { String(decoding: $0, as: UTF8.self) } == Self.text)
-    }
+            #expect(contents.map { String(decoding: $0, as: UTF8.self) } == Self.text)
+        }
+    #endif
 
     @Test func everyFileIsListedInOrder() throws {
         let archive = Self.zip([

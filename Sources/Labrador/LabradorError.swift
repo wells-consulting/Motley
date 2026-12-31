@@ -5,6 +5,10 @@
 
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 /// A request that didn't finish, or finished with a status the client treats
 /// as a failure.
 public struct LabradorError: MotleyError {
