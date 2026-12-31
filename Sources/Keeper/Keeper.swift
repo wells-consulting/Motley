@@ -21,8 +21,10 @@ import Security
 /// A build signed with a team and a provisioning profile works with no access
 /// group. An unsigned build, or one signed to run locally, has no
 /// `com.apple.application-identifier` and every call fails with
-/// `errSecMissingEntitlement` (-34018). SwiftPM test runners are in the unsigned
-/// position, which is why the round-trip test skips itself.
+/// `errSecMissingEntitlement` (-34018). A process outside a user login session,
+/// such as a headless CI runner, gets `errSecNotAvailable` (-25291) instead
+/// because the data protection keychain isn't there at all. The round-trip
+/// test skips itself in both cases.
 public struct Keeper: Sendable, SecureStoring {
 
     private let service: String

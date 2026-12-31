@@ -85,10 +85,13 @@ struct KeeperTests {
 
         do {
             try keeper.save("harbor", forKey: key)
-        } catch let error as KeeperError where error.status == errSecMissingEntitlement {
-            // No keychain access group here: neither test runner is signed with a
-            // provisioning profile. A signed app has one, and this runs there.
-            try Test.cancel("No keychain entitlement in this runner (errSecMissingEntitlement).")
+        } catch let error as KeeperError {
+            if error.status == errSecMissingEntitlement || error.status == errSecNotAvailable {
+                // A signed app has a keychain entitlement. A headless runner
+                // has no data protection keychain at all.
+                try Test.cancel("Keychain unavailable in this runner (OSStatus \(error.status)).")
+            }
+            throw error
         }
 
         defer { cleanup(key: key, with: keeper) }
