@@ -15,6 +15,62 @@ Be concise. Skip narration of your thought process: do the work, then summarize 
 - **A lint warning means you’re not done.** Don’t disable a rule or write the pattern planning to fix it later. When silencing a rule is the only option, use `// swiftlint:disable rule` with a matching `// swiftlint:enable rule`, or `// swiftlint:disable:next rule` for one line, keep the block small, and say why it’s there.
 - Use the agent’s built-in file tools for edits: `edit` for targeted changes and `write` for new files or whole rewrites. Use a script for mechanical changes across many files or for generated files, and check the result with `git diff`.
 
+## Branches and worktrees
+
+Branch names are `<type>/[<reference>-]<slug>`. The first part is a folder in Git UI tools, so the name has one slash and nothing nested below it.
+
+| Type | Use |
+| --- | --- |
+| `feature/` | New behavior or UI |
+| `fix/` | Bug fix or regression |
+| `refactor/` | No intended behavior change |
+| `chore/` | Build, dependencies, scripts, lint |
+| `docs/` | Plans, notes, reference |
+| `spike/` | Investigation; merge the findings and delete the branch |
+| `release/` | Release cuts and maintenance lines, such as `release/2.5.0` |
+
+- The slug is lowercase kebab-case, 2-4 parts, with no names or dates. Keep the whole name under 40 characters when it fits, and never over 60. A release slug may carry dots: `release/2.5.0`, `release/2.5.x-tvos`.
+- A reference is optional, and there is only one. Count it as one of the slug’s parts. Use a ticket number when there is one, or the six-character diagnostics reference: `fix/1234-library-scroll`, `fix/twc4ep-player-audio`. If a branch has both, the ticket goes in the name and both go in the commit.
+- Branch from a remote main (`github/main` or `corktree/main`) into the local name. `corktree/...` and `github/...` are remote-tracking refs, not local branches.
+- No `wip/` or long-lived personal branches. A draft pull request or a stash is for work that isn’t ready.
+
+Each task gets its own worktree at `~/Sources/Worktrees/<Project>-<type>-<slug>` when `~/Sources/Worktrees` exists, with the slash in the branch name replaced by a dash. If that folder isn’t available, put the worktree beside the main checkout at `../<Project>-<type>-<slug>`. The branch is always the worktree’s directory name, one branch per worktree, and the main checkout stays on `main`. Siblings keep each worktree’s `build/`, DerivedData and SourcePackages separate; don’t nest a worktree inside the repo.
+
+```bash
+Scripts/create-worktree.sh feature/offline-downloads
+Scripts/create-worktree.sh --reference 1234 fix/1234-library-scroll
+Scripts/create-worktree.sh --reference TWC4EP --record Documents/Findings/player-audio.md fix/twc4ep-player-audio
+Scripts/create-worktree.sh fix/tvos-settings-focus corktree/main
+```
+
+`create-worktree.sh` checks the name, creates the branch and worktree, and records the branch’s metadata. It doesn’t fetch, so fetch first when the base should be current, and it leaves the branch without an upstream; the first `git push -u github <branch>` sets one. For a `spike/` branch that was never merged, delete it with `git branch -D` after removing the worktree.
+
+### Keeping the source
+
+The branch name is a handle, not the record. A ticket, diagnostics bundle, forum thread or other starting point goes in two places instead.
+
+- The local sidecar is `devprocess-branches.jsonl` in the `.git` folder all worktrees share. `create-worktree.sh` adds the branch and its reference; `Scripts/manage-branch.py set`, `show` and `clear` add, print and remove entries later. It can hold the local bundle path and tester folder, so it stays out of git.
+- The durable record is a tracked file on `main`, passed with `--record`, such as `Documents/Findings/<name>.md` where the project has Findings, or the ticket itself. The sidecar points at it. A diagnostics reference needs `--record`; a ticket doesn’t. If the file moves under `Documents/`, update the record path.
+
+Every commit on a branch with a reference ends with the matching trailer:
+
+```text
+Diagnostics: TWC4EP
+```
+
+`Issue: 1234` is for a ticket and `Reference: <code>` is for another source. The `commit-msg` hook uses the sidecar to require the trailer, so the reference survives a merge, a squash and the deleted branch. Put dates, build numbers, devices and extra links in the commit body or the tracked record, not in the branch name. A branch made without `create-worktree.sh` gets its metadata before the first commit:
+
+```bash
+Scripts/manage-branch.py set --reference TWC4EP --record Documents/Findings/player-audio.md fix/twc4ep-player-audio
+```
+
+After merging a branch into `main`, remove its worktree, local branch and sidecar in the same step. When you ask whether to merge, say that the cleanup is included. Keep them only if there’s a real reason to expect more work on the change, and tell the user what it is.
+
+- Before removing them, check that the branch is merged, the worktree has no uncommitted or untracked files, and no other session is working in it. A new branch with no commits also shows up as merged, so look at its files too.
+- Use `git worktree remove` without `--force` and `git branch -d`. If git refuses, stop and tell the user.
+- Clear the sidecar with `Scripts/manage-branch.py clear <branch>`.
+- Only clean up the branch you just merged. Leave `release/` branches and other sessions’ worktrees alone, and ask before deleting a branch on a remote.
+
 ## Swift
 
 - Always choose async/await APIs over closure-based variants when they exist.
@@ -76,6 +132,7 @@ Every heavy build or test on this Mac goes through `xq`, a queue all projects, t
 
 - Wrap a direct `xcodebuild`, `swift build`, or `swift test`: `xq run --label "<Project> <what>" -- <command>`. A waiting job prints its place in the queue on stderr; let it wait instead of retrying or starting something else.
 - Heavy scripts queue themselves through `Scripts/lib/xq.sh` when the project has it. Run them normally, not inside `xq run`.
+- While you work, run only the suites the change touches. Run the project’s full check, such as `Scripts/verify-platforms.sh`, once when the change is ready. Where the project has `Scripts/lib/check-log.sh`, that check skips what already passed for the same code in any worktree, so don’t repeat it after a merge or before a push.
 - `xq` can’t see Xcode’s MCP tools or XcodeBuildMCP. Hold a turn around them with the xq `take` and `give` tools, or with `xq take --label "<Project> in Xcode"` and `xq give <number>` in the same shell. Name the simulators you’ll use with `--sim`, and give the turn back before running a project script or pushing, also when the work failed.
 - Don’t use a simulator that `xq status` says is lent to another job. Use `xq status` and `xq explain` to see the queue, and read `xq guide` once before the first queued job.
 - Without `xq` installed, scripts and direct commands run normally.

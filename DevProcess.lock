@@ -1,4 +1,7 @@
 # Files copied from DevProcess by its bin/sync.sh. Change them there.
-254e7ca8b5aa75d20f413119be3ff3675b2b207c6ccfdd0452905d19b0ae7a82  AGENTS-base.md
+29e3103b2efe478b3c76736e8615b41892055c42fa2f34d118d6af6a1bc0e15b  .githooks/commit-msg
+b802deb1b992cdecb96408e138645afbe616e3607d5a1b323d61dcd915cdd836  AGENTS-base.md
 e9e8a78102287cca887393b40fa475afa68a3272b50edcf3598e3dcfff8eb331  Scripts/check-shared.sh
+48da089a93e4685dd7bcb87210916f83259d5bf558836749122ee6a1e8b1e2ae  Scripts/create-worktree.sh
+d85262fb31db6369d10e2602c1830d130fd4abb1cd1973d7cf5224472eb60c62  Scripts/manage-branch.py
 bf8ef25f73327f483ed02ee09d985dcea92554b7e9656eb52e1309716c6ceb16  VOICE.md

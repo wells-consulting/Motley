@@ -32,3 +32,9 @@ if printf '%s\n' "$message" | grep -q '^Assisted-by:'; then
 else
     echo 'Reminder: if an assistant helped, end the message with "Assisted-by: AI (<model>)".' >&2
 fi
+
+root=$(git rev-parse --show-toplevel)
+metadata="$root/Scripts/manage-branch.py"
+if [ -f "$metadata" ]; then
+    python3 "$metadata" --root "$root" check-message "$1" || exit 1
+fi
