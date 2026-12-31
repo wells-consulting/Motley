@@ -7,5 +7,5 @@
 public enum MotleyInfo {
 
     /// The package version. Keep this in step with the newest tag.
-    public static let version = "1.7.2"
+    public static let version = "1.8.0"
 }
